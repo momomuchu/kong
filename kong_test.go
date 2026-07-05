@@ -1636,6 +1636,39 @@ func TestValidateArg(t *testing.T) {
 	assert.EqualError(t, err, "<arg>: flag error")
 }
 
+// validateOrderCalls records the order in which Validate() is invoked across
+// a command and its flags. It is a package-level recorder (rather than a
+// struct field) so the CLI structs below stay plain reflectable types with
+// no unexported fields for kong to trip over.
+var validateOrderCalls []string
+
+type validateOrderFlag string
+
+func (v *validateOrderFlag) Validate() error {
+	validateOrderCalls = append(validateOrderCalls, "flag")
+	return nil
+}
+
+type validateOrderCmd struct {
+	Flag validateOrderFlag
+}
+
+func (v *validateOrderCmd) Validate() error {
+	validateOrderCalls = append(validateOrderCalls, "command")
+	return nil
+}
+
+func TestValidateOrderFlagBeforeCommand(t *testing.T) {
+	validateOrderCalls = nil
+	cli := struct {
+		Command validateOrderCmd `cmd:""`
+	}{}
+	p := mustNew(t, &cli)
+	_, err := p.Parse([]string{"command", "--flag=value"})
+	assert.NoError(t, err)
+	assert.Equal(t, []string{"flag", "command"}, validateOrderCalls)
+}
+
 type extendedValidateFlag string
 
 func (v *extendedValidateFlag) Validate(kctx *kong.Context) error { return errors.New("flag error") }

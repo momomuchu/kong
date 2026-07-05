@@ -211,7 +211,14 @@ func (c *Context) Validate() error { //nolint: gocyclo
 	if err != nil {
 		return err
 	}
-	for _, el := range c.Path {
+	// Path is recorded in parse order, i.e. an ancestor is always appended
+	// before its descendants (a command before its flags, a parent command
+	// before a nested subcommand, etc). Walk it in reverse so that every
+	// element is validated only after everything nested under it has
+	// already been validated, matching the children-first convention used
+	// elsewhere (e.g. embedded field validation).
+	for i := len(c.Path) - 1; i >= 0; i-- {
+		el := c.Path[i]
 		var (
 			value reflect.Value
 			desc  string
